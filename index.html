@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ancrage Jour 11 — CQS &amp; Effets de Bord</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reset.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/theme/night.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/monokai.css" />
+  <style>
+    * { box-sizing: border-box; }
+    .reveal { font-size: 28px; }
+    .reveal h1, .reveal h2, .reveal h3, .reveal h4 {
+      text-transform: none;
+      margin-bottom: 0.35em;
+    }
+    .reveal p, .reveal li { font-size: 0.85em; line-height: 1.35; }
+    .reveal ul { margin: 0.3em 0 0 1.2em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .badge {
+      display: inline-block;
+      padding: 0.2em 0.65em;
+      border-radius: 6px;
+      font-size: 0.65em;
+      font-weight: 700;
+      margin-bottom: 0.35em;
+    }
+    .c1 { background: #e67e22; color: #fff; }
+    .c2 { background: #3498db; color: #fff; }
+    .c3 { background: #2ecc71; color: #111; }
+    .c4 { background: #9b59b6; color: #fff; }
+    .cols {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.9rem;
+      text-align: left;
+      width: 100%;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 0.75rem 0.95rem;
+      min-width: 0;
+    }
+    .bad { border-color: rgba(231, 76, 60, 0.5); }
+    .good { border-color: rgba(46, 204, 113, 0.5); }
+    .quote {
+      border-left: 4px solid #f1c40f;
+      padding-left: 0.9rem;
+      font-style: italic;
+      color: #f9e79f;
+      margin-top: 0.8rem;
+      text-align: left;
+    }
+    .reveal pre {
+      width: 100%;
+      margin: 0.4rem 0;
+      box-shadow: none;
+      font-size: 0.56em;
+    }
+    .cols-quiz pre {
+      font-size: 0.48em;
+    }
+    .reveal pre code {
+      overflow: visible;
+      padding: 0.65em 0.85em;
+    }
+    .lvl-1 { color: #2ecc71; font-weight: bold; }
+    .lvl-2 { color: #f39c12; font-weight: bold; }
+    .lvl-3 { color: #e74c3c; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- SLIDE 1 : TITRE -->
+      <section>
+        <h2>Pourquoi mon code fait n'importe quoi ?</h2>
+        <p style="opacity: 0.8;">Ancrage · Chapitre 11 · 40 minutes</p>
+        <div class="card" style="margin-top: 0.9rem;">
+          <p><strong>Objectif :</strong> éviter les bugs « fantômes » en séparant ce qui <strong>agit</strong> de ce qui <strong>lit</strong>.</p>
+        </div>
+        <p class="quote">
+          Phrase à retenir :<br />
+          « Lire ne doit rien modifier. Agir ne doit rien répondre. »
+        </p>
+        <aside class="notes">
+          Lancer le minuteur 40 min. Écrire la phrase à retenir au tableau.
+        </aside>
+      </section>
+
+      <!-- SLIDE 2 : C1 CONNEXIONS (5 MIN) -->
+      <section>
+        <span class="badge c1">C1 · Connexions · 5 min</span>
+        <h3>Le mystère du Rover</h3>
+        <p>On demande <strong>2 fois sa position</strong> au Rover sans le faire bouger :</p>
+        <pre><code class="language-java" data-trim>
+System.out.println(rover.getPosition()); // (24, 4)
+System.out.println(rover.getPosition()); // (25, 4) ?!
+        </code></pre>
+        <div class="fragment card" style="margin-top: 0.7rem;">
+          <p><strong>Question :</strong> On n'a appelé aucune commande pour avancer.<br />Comment a-t-il pu se déplacer tout seul entre les deux lignes ?</p>
+        </div>
+        <aside class="notes">
+          Laisser 30 secondes au groupe pour deviner.
+        </aside>
+      </section>
+
+      <!-- SLIDE 3 : C2 (1/4) EFFET DE BORD (ROVER) -->
+      <section>
+        <span class="badge c2">C2 · Concepts · 1/4</span>
+        <h3>1. L'effet de bord (ex : le Rover)</h3>
+        <p>Une méthode a un <strong>effet de bord</strong> quand elle modifie quelque chose en douce.</p>
+        <div class="cols" style="margin-top: 0.5rem;">
+          <div class="card bad">
+            <h4>❌ Ce qui ne va pas</h4>
+            <pre><code class="language-java" data-trim>
+public Position getPosition() {
+    if ((x + y) % 4 == 0) {
+        x++; // modifie x !
+    }
+    return new Position(x, y);
+}
+            </code></pre>
+          </div>
+          <div class="card good">
+            <h4>✅ Code corrigé</h4>
+            <pre><code class="language-java" data-trim>
+public Position getPosition() {
+    return new Position(x, y);
+}
+            </code></pre>
+            <p>On lit la position, sans rien modifier.</p>
+          </div>
+        </div>
+        <p style="opacity: 0.85; margin-top: 0.5rem;">💡 <em>Comme si regarder l'heure faisait avancer ta montre de 5 minutes.</em></p>
+        <aside class="notes">
+          Montrer à gauche le piège dans getPosition(), à droite la correction ultra simple.
+        </aside>
+      </section>
+
+      <!-- SLIDE 4 : C2 (2/4) FONCTION PURE & DETERMINISME -->
+      <section>
+        <span class="badge c2">C2 · Concepts · 2/4</span>
+        <h3>2. Fonction pure &amp; Déterminisme</h3>
+        <p><strong>Fonction pure (Pure Function) :</strong> mêmes entrées = <strong>même sortie</strong> + <strong>zéro effet de bord</strong>.</p>
+        <div class="cols" style="margin-top: 0.5rem;">
+          <div class="card bad">
+            <h4>❌ Ce qui ne va pas</h4>
+            <pre><code class="language-java" data-trim>
+public double getTotal() {
+    // ajoute 5€ à chaque appel !
+    this.total += 5.0;
+    return this.total;
+}
+            </code></pre>
+            <p>Lire 2 fois donne 2 prix différents.</p>
+          </div>
+          <div class="card good">
+            <h4>✅ Code corrigé</h4>
+            <pre><code class="language-java" data-trim>
+public double getTotal() {
+    return this.total + 5.0;
+}
+            </code></pre>
+            <p>Lire 100 fois donne toujours le même prix.</p>
+          </div>
+        </div>
+        <aside class="notes">
+          Expliquer pourquoi les tests cassent de façon "aléatoire" quand l'ordre des appels change.
+        </aside>
+      </section>
+
+      <!-- SLIDE 5 : C2 (3/4) PRINCIPE CQS -->
+      <section>
+        <span class="badge c2">C2 · Concepts · 3/4</span>
+        <h3>3. La règle CQS (Bertrand Meyer)</h3>
+        <p><strong>1 méthode = 1 rôle :</strong> soit elle <strong>agit</strong> (<code>void</code>), soit elle <strong>lit</strong> (sans modifier).</p>
+        <div class="cols" style="margin-top: 0.5rem;">
+          <div class="card bad">
+            <h4>❌ Action + Lecture mélangées</h4>
+            <pre><code class="language-java" data-trim>
+public String moveForward() {
+    y++;
+    return scan(); // répond !
+}
+            </code></pre>
+          </div>
+          <div class="card good">
+            <h4>✅ Séparées (CQS)</h4>
+            <pre><code class="language-java" data-trim>
+public void moveForward() { // Commande
+    y++;
+}
+public String scan() {      // Requête
+    return ...;
+}
+            </code></pre>
+          </div>
+        </div>
+        <p style="opacity: 0.85; margin-top: 0.5rem;">💡 <strong>CQS</strong> = au niveau d'une méthode · <strong>CQRS</strong> (Martin Fowler) = la même séparation à l'échelle des classes / de l'architecture.</p>
+        <aside class="notes">
+          Expliquer la séparation Commande (void) vs Requête (retourne une info sans modifier).
+        </aside>
+      </section>
+
+      <!-- SLIDE 6 : QUIZ CQS AVEC CODE -->
+      <section>
+        <span class="badge c2">C2 · Quiz rapide · 2 min</span>
+        <h3>Commande ou Requête ?</h3>
+        <div class="cols cols-quiz" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0.5rem;">
+          <div class="card">
+            <h4>1.</h4>
+            <pre><code class="language-java" data-trim>
+public void deposer(int m) {
+    solde += m;
+}
+            </code></pre>
+            <p class="fragment" style="color: #2ecc71; font-weight: bold;">→ Commande (modifie + void)</p>
+          </div>
+          <div class="card">
+            <h4>2.</h4>
+            <pre><code class="language-java" data-trim>
+public int getSolde() {
+    return solde;
+}
+            </code></pre>
+            <p class="fragment" style="color: #3498db; font-weight: bold;">→ Requête (lit sans modifier)</p>
+          </div>
+          <div class="card">
+            <h4>3.</h4>
+            <pre><code class="language-java" data-trim>
+public boolean estMajeur(int a) {
+    return a >= 18;
+}
+            </code></pre>
+            <p class="fragment" style="color: #3498db; font-weight: bold;">→ Requête (calcule sans modifier)</p>
+          </div>
+        </div>
+        <aside class="notes">
+          Faire voter le groupe pour chaque extrait, puis cliquer pour révéler la réponse une par une.
+        </aside>
+      </section>
+
+      <!-- SLIDE 6 : C2 (4/4) ENCAPSULER & VERIFIER AVANT -->
+      <section>
+        <span class="badge c2">C2 · Concepts · 4/4</span>
+        <h3>4. Encapsuler et vérifier avant d'agir</h3>
+        <p>Protéger ses données (<code>private</code>) et ne rien modifier si une erreur arrive.</p>
+        <div class="cols" style="margin-top: 0.5rem;">
+          <div class="card bad">
+            <h4>❌ Ce qui ne va pas (Banque)</h4>
+            <pre><code class="language-java" data-trim>
+public int solde = 100;
+
+public void retirer(int m) {
+    solde -= m; // modifié avant !
+    if (solde < 0) throw new Error();
+}
+            </code></pre>
+          </div>
+          <div class="card good">
+            <h4>✅ Code corrigé</h4>
+            <pre><code class="language-java" data-trim>
+private int solde = 100;
+
+public void retirer(int m) {
+    if (solde < m) throw new Error();
+    solde -= m; // sûr !
+}
+            </code></pre>
+          </div>
+        </div>
+        <aside class="notes">
+          Insister sur ce dernier réflexe : on vérifie tout avant de toucher aux variables (utile pour le Niveau 3 !).
+        </aside>
+      </section>
+
+      <!-- SLIDE 7 : C3 PRATIQUE CONCRETE (20 MIN) -->
+      <section>
+        <span class="badge c3">C3 · Pratique concrète · 20 min</span>
+        <h3>À vous : ☕ La Machine à Café Hantée</h3>
+        <p>En binôme · Projet <code>exercice-cqs</code> · Lancez <code>mvn test</code> (4 tests rouges).</p>
+        <div class="card" style="text-align: left;">
+          <ul>
+            <li><span class="lvl-1">Niveau 1 (Facile) :</span> <code>getWaterMl()</code> enlève 10 ml à chaque lecture. Corrigez-la !</li>
+            <li><span class="lvl-2">Niveau 2 (Moyen) :</span> <code>isReady()</code> modifie un compteur en douce, et les commandes retournent du texte. Passez-les en <code>void</code> + champs en <code>private</code>.</li>
+            <li><span class="lvl-3">Niveau 3 (Difficile) :</span> <code>brewDoubleEspresso()</code> consomme l'eau même s'il manque des grains. Vérifiez tout <strong>avant</strong> de modifier + factorisez <code>brew(...)</code>.</li>
+          </ul>
+        </div>
+        <aside class="notes">
+          Circuler dans les groupes. Ne pas donner la solution : poser des questions ("Est-ce que cette méthode lit ou agit ?").
+        </aside>
+      </section>
+
+      <!-- SLIDE 8 : C4 CONCLUSIONS (5 MIN) -->
+      <section>
+        <span class="badge c4">C4 · Conclusions · 5 min</span>
+        <h3>Ce qu'on retient</h3>
+        <div class="cols" style="margin-top: 0.4rem;">
+          <div class="card">
+            <h4> CQS</h4>
+            <p>Séparer <strong>lecture</strong> et <strong>écriture</strong> dans les <strong>méthodes</strong> d'une classe.</p>
+          </div>
+          <div class="card">
+            <h4> CQRS</h4>
+            <p>Pousser la même idée au niveau de <strong>tout le système / des classes</strong> (un modèle pour écrire, un modèle pour lire).</p>
+          </div>
+        </div>
+        <aside class="notes">
+          Laisser le groupe formuler la conclusion. Stopper à 40 min, puis mini-rétro de 5 min avec le formateur.
+        </aside>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/notes/notes.js"></script>
+  <script>
+    Reveal.initialize({
+      width: 1200,
+      height: 700,
+      margin: 0.05,
+      hash: true,
+      plugins: [RevealHighlight, RevealNotes]
+    });
+  </script>
+</body>
+</html>
